@@ -43,6 +43,13 @@ add_action( 'after_setup_theme', 'wp_figmakit_setup' );
  * Enqueue Google Fonts.
  */
 function wp_figmakit_enqueue_fonts() {
+	// On the front end the Foundations fonts (inc/figma-tokens.php) request every family in the
+	// tokens with the same axes, so when Work Sans is one of them this request is a duplicate: the
+	// page gets the same @font-face rules either way. The editor loads the two in different frames,
+	// so it keeps both.
+	if ( 'wp_enqueue_scripts' === current_action() && wp_figmakit_tokens_request_family( 'Work Sans' ) ) {
+		return;
+	}
 	wp_enqueue_style(
 		'wp-figmakit-google-fonts',
 		'https://fonts.googleapis.com/css2?family=Work+Sans:ital,wght@0,100..900;1,100..900&display=swap',
@@ -52,6 +59,26 @@ function wp_figmakit_enqueue_fonts() {
 }
 add_action( 'wp_enqueue_scripts', 'wp_figmakit_enqueue_fonts' );
 add_action( 'enqueue_block_editor_assets', 'wp_figmakit_enqueue_fonts' );
+
+/**
+ * Whether the Foundations fonts already request a family (src/scss/presets.json font families).
+ *
+ * @param string $name Family name.
+ * @return bool
+ */
+function wp_figmakit_tokens_request_family( $name ) {
+	if ( ! function_exists( 'wp_figmakit_read_token_file' ) ) {
+		return false;
+	}
+	$data = wp_figmakit_read_token_file( get_stylesheet_directory() . '/src/scss/presets.json' );
+	$list = $data && isset( $data['settings']['typography']['fontFamilies'] ) ? (array) $data['settings']['typography']['fontFamilies'] : array();
+	foreach ( $list as $family ) {
+		if ( isset( $family['name'] ) && $name === (string) $family['name'] ) {
+			return true;
+		}
+	}
+	return false;
+}
 
 /**
  * Add theme identifier class to body.
