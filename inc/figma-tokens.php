@@ -58,6 +58,10 @@ function wp_figmakit_merge_figma_tokens( $theme_json ) {
  * @return array|null Decoded theme.json data, or null when missing / not JSON.
  */
 function wp_figmakit_read_token_file( $path ) {
+	// A page view decodes src/scss/presets.json three times (the theme.json filter, the fonts, the
+	// block assets). The file is still read each time, so a rewrite earlier in the request is seen;
+	// only the decode is skipped when its content is byte-for-byte the same as last time.
+	static $last = array();
 	if ( ! file_exists( $path ) ) {
 		return null;
 	}
@@ -66,8 +70,13 @@ function wp_figmakit_read_token_file( $path ) {
 	if ( empty( $contents ) ) {
 		return null;
 	}
-	$figma_data = json_decode( $contents, true );
-	return is_array( $figma_data ) ? $figma_data : null;
+	if ( isset( $last[ $path ] ) && $last[ $path ]['contents'] === $contents ) {
+		return $last[ $path ]['data'];
+	}
+	$figma_data    = json_decode( $contents, true );
+	$data          = is_array( $figma_data ) ? $figma_data : null;
+	$last[ $path ] = array( 'contents' => $contents, 'data' => $data );
+	return $data;
 }
 
 /**
